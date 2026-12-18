@@ -46,7 +46,8 @@ back_ext  = 3;      // Wände ragen so weit hinter die Platine (Schraubenköpfe)
 corner_r  = 2.5;
 
 // Fase am Displayfenster (Aufweitung an der Front je Seite)
-fase_lr = 4;        // links/rechts
+fase_l  = 4;        // links
+fase_r  = 1;        // rechts (dort sitzt der LED-Punkt)
 fase_b  = 3;        // unten (Richtung Taster)
 fase_t  = 1.5;      // oben (begrenzt durch die Wand)
 
@@ -61,6 +62,20 @@ ext      = 10;      // Verlängerung hinter die Gehäusekante
 mount_d  = 3.5;     // Schraubenlöcher
 mount_y  = [0.25, 0.75];   // Lochpositionen als Anteil der Gehäusehöhe
 keil_anteil = 2/3;  // Keillänge als Anteil der oberen/unteren Wand
+
+// LED-Punkt rechts neben dem Display (rote LED leuchtet durch)
+led_x    = 38;      // Position auf der Platine (NACHMESSEN)
+led_y    = 37;
+led_d    = 3;       // Durchmesser Leuchtpunkt
+led_skin = 0.2;     // Restwand = 1 Lage
+led_wall = 1.5;     // Wand des Lichtkanals (verdickt, damit nur der Punkt leuchtet)
+led_h    = 1.5;     // Luft über der Platine (LED + Bauteile)
+
+// Aussparung Türhalter an der unteren linken Ecke (Relaisseite)
+tuer_b   = 4;       // Breite in X
+tuer_t   = 4;       // Breite in Y
+tuer_l   = 15;      // Tiefe ab Frontfläche
+tuer_w   = 0.8;     // Wand, die die Aussparung zum Innenraum schließt
 
 $fn = 48;
 
@@ -105,9 +120,17 @@ module gehaeuse() {
             intersection() {
                 hull() {
                     rect_at(dx0-shaft_w, dy0-shaft_w, dx1+shaft_w, dy1+shaft_w, disp_z);
-                    rect_at(dx0-fase_lr-shaft_w, dy0-fase_b-shaft_w,
-                            dx1+fase_lr+shaft_w, dy1+fase_t+shaft_w, Z_P);
+                    rect_at(dx0-fase_l-shaft_w, dy0-fase_b-shaft_w,
+                            dx1+fase_r+shaft_w, dy1+fase_t+shaft_w, Z_P);
                 }
+                rbox(out_x, out_y, Z_F, corner_r);
+            }
+            // Lichtkanal LED
+            translate([px+led_x, py+led_y, pcb_top+led_h])
+                cylinder(d=led_d+2*led_wall, h=Z_P-pcb_top-led_h+0.01);
+            // Kasten um die Türhalter-Aussparung (schließt sie zum Innenraum)
+            intersection() {
+                translate([0, 0, Z_F-tuer_l-tuer_w]) cube([tuer_b+tuer_w, tuer_t+tuer_w, tuer_l+tuer_w]);
                 rbox(out_x, out_y, Z_F, corner_r);
             }
             // Schraubdome
@@ -127,8 +150,12 @@ module gehaeuse() {
         // Displayfenster mit Fase
         hull() {
             rect_at(dx0, dy0, dx1, dy1, disp_z-1);
-            rect_at(dx0-fase_lr, dy0-fase_b, dx1+fase_lr, dy1+fase_t, Z_F+0.01);
+            rect_at(dx0-fase_l, dy0-fase_b, dx1+fase_r, dy1+fase_t, Z_F+0.01);
         }
+        // Lichtkanal + Leuchtpunkt (vorne nur 1 Lage)
+        translate([px+led_x, py+led_y, pcb_top]) cylinder(d=led_d, h=Z_F-led_skin-pcb_top);
+        // Aussparung Türhalter
+        translate([-1, -1, Z_F-tuer_l]) cube([tuer_b+1, tuer_t+1, tuer_l+1]);
         // Löcher Taster
         for (b = btn_pos) translate([px+b[0], py+b[1], 0]) cylinder(d=btn_hole, h=100);
         // Kernlöcher in den Domen
