@@ -3,7 +3,7 @@
 //  Frontplatte mit angesetzten Wänden, hinten offen.
 //  Platine wird von hinten mit 3 Schrauben 3x10 in die Dome geschraubt
 //  (unten rechts bleibt frei, dort läuft das Sensorkabel durch).
-//  Befestigung: Lasche links hinten mit 2 Löchern 3,5 mm + 2 Stützkeile.
+//  Befestigung: linke Wand nach hinten verlängert, 2 Löcher 3,5 mm waagrecht, 2 Keile.
 //  Alle Maße in mm – markierte Werte an der echten Platine nachmessen!
 // =====================================================================
 
@@ -55,15 +55,12 @@ dome_d   = 5;
 pilot_d  = 2.5;     // Kernloch für 3 mm Blechschraube
 pilot_l  = 9.5;
 
-// Befestigungslasche links: linke Wand nach hinten verlängert,
-// Lasche nach außen, 2 Löcher von vorne nach hinten, 2 Stützkeile
-ext      = 10;      // Verlängerung hinter die Gehäusekante (Platz für Kabel)
-flange_w = 12;      // Breite der Lasche nach links
-flange_t = 3;       // Dicke der Lasche
+// Befestigung: linke Wand nach hinten verlängert, 2 waagrechte Löcher
+// durch die Verlängerung, 2 Keile auf oberer/unterer Wand stützen sie ab
+ext      = 10;      // Verlängerung hinter die Gehäusekante
 mount_d  = 3.5;     // Schraubenlöcher
 mount_y  = [0.25, 0.75];   // Lochpositionen als Anteil der Gehäusehöhe
-keil_t   = 3;       // Dicke der Keile
-keil_h   = 12;      // Höhe der Keile an der Wand
+keil_l   = 10;      // Länge der Keile entlang oberer/unterer Wand (= ext -> 45°)
 
 $fn = 48;
 
@@ -140,19 +137,22 @@ module gehaeuse() {
 }
 
 module halter() {
-    fz = -ext;   // Rückseite (Montagefläche)
+    fz = -ext;
     difference() {
+        intersection() {
+        translate([0, 0, fz-1]) rbox(out_x, out_y, ext+2, corner_r);   // runde Ecken
         union() {
             // Wandverlängerung nach hinten
             translate([0, 0, fz]) cube([wall_l, out_y, ext+0.01]);
-            // Lasche (links an der Wand, hinten bündig)
-            translate([-flange_w, 0, fz]) cube([flange_w + wall_l, out_y, flange_t]);
-            // 2 Stützkeile an den Enden
-            for (y = [0, out_y-keil_t]) translate([0, y+keil_t, fz+flange_t])
-                rotate([90, 0, 0]) linear_extrude(keil_t)
-                    polygon([[wall_l, 0], [-flange_w, 0], [0, keil_h], [wall_l, keil_h]]);
+            // 2 Keile in der Ebene der oberen und unteren Wand
+            for (y = [0, out_y-wall]) translate([0, y+wall, 0])
+                rotate([90, 0, 0]) linear_extrude(wall)
+                    polygon([[0, 0.01], [wall_l+keil_l, 0.01], [wall_l, fz]]);
         }
-        for (f = mount_y) translate([-flange_w/2, out_y*f, fz-1]) cylinder(d=mount_d, h=flange_t+2);
+        }
+        // waagrechte Löcher durch die Verlängerung
+        for (f = mount_y) translate([-1, out_y*f, fz/2]) rotate([0, 90, 0])
+            cylinder(d=mount_d, h=wall_l+2);
     }
 }
 
