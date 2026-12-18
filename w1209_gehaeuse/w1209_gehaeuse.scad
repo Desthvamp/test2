@@ -60,7 +60,7 @@ pilot_l  = 9.5;
 ext      = 10;      // Verlängerung hinter die Gehäusekante
 mount_d  = 3.5;     // Schraubenlöcher
 mount_y  = [0.25, 0.75];   // Lochpositionen als Anteil der Gehäusehöhe
-keil_l   = 10;      // Länge der Keile entlang oberer/unterer Wand (= ext -> 45°)
+keil_anteil = 2/3;  // Keillänge als Anteil der oberen/unteren Wand
 
 $fn = 48;
 
@@ -147,7 +147,7 @@ module halter() {
             // 2 Keile in der Ebene der oberen und unteren Wand
             for (y = [0, out_y-wall]) translate([0, y+wall, 0])
                 rotate([90, 0, 0]) linear_extrude(wall)
-                    polygon([[0, 0.01], [wall_l+keil_l, 0.01], [wall_l, fz]]);
+                    polygon([[0, 0.01], [out_x*keil_anteil, 0.01], [wall_l, fz]]);
         }
         }
         // waagrechte Löcher durch die Verlängerung
