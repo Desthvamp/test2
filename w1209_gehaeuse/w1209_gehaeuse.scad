@@ -3,7 +3,7 @@
 //  Frontplatte mit angesetzten Wänden, hinten offen.
 //  Platine wird von hinten mit 3 Schrauben 3x10 in die Dome geschraubt
 //  (unten rechts bleibt frei, dort läuft das Sensorkabel durch).
-//  Befestigung des Gehäuses: 2 Löcher 3,5 mm in der linken Seitenwand.
+//  Befestigung: Lasche links hinten mit 2 Löchern 3,5 mm + 2 Stützkeile.
 //  Alle Maße in mm – markierte Werte an der echten Platine nachmessen!
 // =====================================================================
 
@@ -29,8 +29,8 @@ relay_h  = 15.5;                   // Höhe über Platine
 btn_pos  = [[12.5, 22], [24, 22], [35.5, 22]];
 btn_hole = 4.5;
 
-// Klemmleiste unten: Kabelausschnitt
-term_x0 = 17;  term_x1 = 42;  term_h = 10;   // Höhe Ausschnitt über Platine
+// Klemmleiste (nur für die Ansicht)
+term_x0 = 17;  term_x1 = 42;
 
 // ---------- Gehäuse -------------------------------------------------
 wall      = 2;      // Wände oben/unten/rechts
@@ -55,9 +55,15 @@ dome_d   = 5;
 pilot_d  = 2.5;     // Kernloch für 3 mm Blechschraube
 pilot_l  = 9.5;
 
-// Befestigungslöcher linke Wand (Y-Positionen auf der Platine)
-mount_y = [12, 28];
-mount_d = 3.5;
+// Befestigungslasche links: linke Wand nach hinten verlängert,
+// Lasche nach außen, 2 Löcher von vorne nach hinten, 2 Stützkeile
+ext      = 10;      // Verlängerung hinter die Gehäusekante (Platz für Kabel)
+flange_w = 12;      // Breite der Lasche nach links
+flange_t = 3;       // Dicke der Lasche
+mount_d  = 3.5;     // Schraubenlöcher
+mount_y  = [0.25, 0.75];   // Lochpositionen als Anteil der Gehäusehöhe
+keil_t   = 3;       // Dicke der Keile
+keil_h   = 12;      // Höhe der Keile an der Wand
 
 $fn = 48;
 
@@ -130,11 +136,23 @@ module gehaeuse() {
         for (b = btn_pos) translate([px+b[0], py+b[1], 0]) cylinder(d=btn_hole, h=100);
         // Kernlöcher in den Domen
         for (h = holes) translate([px+h[0], py+h[1], pcb_top-1]) cylinder(d=pilot_d, h=pilot_l+1);
-        // Kabelausschnitt Klemmleiste (unten, nach hinten offen)
-        translate([px+term_x0, -1, -1]) cube([term_x1-term_x0, wall+2, pcb_top+term_h+1]);
-        // Befestigungslöcher linke Wand
-        for (y = mount_y) translate([-1, py+y, (pcb_top+Z_P)/2]) rotate([0, 90, 0])
-            cylinder(d=mount_d, h=wall_l+2);
+    }
+}
+
+module halter() {
+    fz = -ext;   // Rückseite (Montagefläche)
+    difference() {
+        union() {
+            // Wandverlängerung nach hinten
+            translate([0, 0, fz]) cube([wall_l, out_y, ext+0.01]);
+            // Lasche (links an der Wand, hinten bündig)
+            translate([-flange_w, 0, fz]) cube([flange_w + wall_l, out_y, flange_t]);
+            // 2 Stützkeile an den Enden
+            for (y = [0, out_y-keil_t]) translate([0, y+keil_t, fz+flange_t])
+                rotate([90, 0, 0]) linear_extrude(keil_t)
+                    polygon([[wall_l, 0], [-flange_w, 0], [0, keil_h], [wall_l, keil_h]]);
+        }
+        for (f = mount_y) translate([-flange_w/2, out_y*f, fz-1]) cylinder(d=mount_d, h=flange_t+2);
     }
 }
 
@@ -152,6 +170,8 @@ module pcb_dummy() {
     }
 }
 
-if (part == "druck")          translate([0, out_y, Z_F]) rotate([180, 0, 0]) gehaeuse();
-else if (part == "ansicht")   { color("white") gehaeuse(); pcb_dummy(); }
-else if (part == "explosion") { color("white") translate([0, 0, 25]) gehaeuse(); pcb_dummy(); }
+module komplett() { gehaeuse(); halter(); }
+
+if (part == "druck")          translate([0, out_y, Z_F]) rotate([180, 0, 0]) komplett();
+else if (part == "ansicht")   { color("white") komplett(); pcb_dummy(); }
+else if (part == "explosion") { color("white") translate([0, 0, 25]) komplett(); pcb_dummy(); }
