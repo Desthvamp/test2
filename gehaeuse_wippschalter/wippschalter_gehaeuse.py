@@ -36,13 +36,17 @@ SCHALTER_R  = 10.0    # Radius des Schalterkörpers hinter der Front
 WINKEL      = 30.0    # Neigung der Schalterfront (und der Rückseite)
 WAND        = 2.5     # Wandstärke rundum
 FRONT       = 2.5     # Frontplatte (Klemmbereich der Schalter meist 1-3 mm)
-RUNDUNG     = 3.0     # Radius der Außenkanten
+RUNDUNG     = 2.0     # Radius der Außenkanten
 FASE_FRONT  = 0.3     # Fase an der Schalterfront
 ELEFANTENFUSS = 0.4   # Fase an der Druckbett-Seite (Wandseite)
 
 SCHRAUBE    = 4.5     # Durchgang für 4-mm-Senkkopfschrauben
-SENKKOPF    = 9.0     # Kopfdurchmesser (90° Senkung)
-DOM_D       = 10.0    # Schraubendom
+SENKKOPF    = 8.0     # Kopfdurchmesser (90° Senkung, 4er Senkkopf)
+DOM_D       = 9.0     # Schraubendom
+SCHRAUBE_RAND = 6.0   # Mitte Schraube bis Ober-/Unterkante
+
+RAND_AUSSEN = 3.0     # Bohrungskante bis Außenkante der Schalterfront
+MAX_H       = 100.0   # Gesamthöhe (Länge) des Gehäuses
 
 # ---------------- abgeleitete Maße ----------------
 a = math.radians(WINKEL)
@@ -51,8 +55,11 @@ n = (math.sin(a), -math.cos(a))         # Normale der Front (nach außen)
 
 # Position der Schalterbohrung auf der Front (Abstand ab Wandkante), so dass
 # der Schalterkörper (Einbautiefe) die Schrankwand nicht berührt (2 mm Luft)
-d_sch = (2.0 + EINBAUTIEFE * math.sin(a) + SCHALTER_R * math.cos(a)) / math.cos(a)
-L_front = d_sch + BLENDE_R + 3.5        # Breite der Schalterfront (schräg gemessen)
+d_min = (2.0 + EINBAUTIEFE * math.sin(a) + SCHALTER_R * math.cos(a)) / math.cos(a)
+L_front = d_min + BLENDE_R + 3.5        # Breite der Schalterfront (schräg gemessen)
+# Schalter so weit wie möglich Richtung Außenseite (kleine Fläche) schieben
+d_sch = L_front - BOHRUNG / 2 - RAND_AUSSEN
+assert d_sch >= d_min
 W = L_front * math.cos(a)               # Ausladung von der Wand
 dy = W * math.tan(a)
 
@@ -63,11 +70,14 @@ B = max(py + px * math.tan(a) for px, py in pts_hinten) + 3.0 + WAND / math.cos(
 B = math.ceil(B)
 
 # Höhe: Schraubendom unten, 3 Schalter, Schraubendom oben
-z_dom_u = WAND + DOM_D / 2
-z_sch0 = z_dom_u + DOM_D / 2 + 1.0 + BLENDE_R
-z_sch = [z_sch0 + i * RASTER for i in range(ANZAHL)]
-z_dom_o = z_sch[-1] + BLENDE_R + 1.0 + DOM_D / 2
-H = z_dom_o + DOM_D / 2 + WAND
+H = MAX_H
+z_dom_u = SCHRAUBE_RAND
+z_dom_o = H - SCHRAUBE_RAND
+z_sch = [H / 2 + (i - (ANZAHL - 1) / 2) * RASTER for i in range(ANZAHL)]
+# Schalterkörper dürfen die Schraubendome nicht berühren
+luft_dom = (z_sch[0] - SCHALTER_R) - (z_dom_u + DOM_D / 2)
+assert luft_dom >= 1.0, f"zu wenig Platz zwischen Schalter und Schraubendom: {luft_dom:.2f}"
+print(f"Luft Schalterkörper - Schraubendom: {luft_dom:.1f} mm")
 y_dom = B / 2
 
 print(f"Außenmaße: Ausladung {W:.1f} mm, Länge an der Wand {B:.1f} mm, Höhe {H:.1f} mm")
@@ -129,10 +139,23 @@ body = body.cut(schnitt.cut(keil))
 innen = prisma(trapez(off_front=FRONT, off_back=WAND, x_aussen=W - WAND, x0=-1), WAND, H - 2 * WAND)
 body = body.cut(innen)
 
-# ---- Schraubendome (durchgehend von der Wand bis außen) ----
-for zd in (z_dom_u, z_dom_o):
-    dom = cq.Solid.makeCylinder(DOM_D / 2, W - 0.5, cq.Vector(0, y_dom, zd), cq.Vector(1, 0, 0))
-    body = body.fuse(dom)
+# ---- Schraubendome: in die Ober-/Unterwand eingebunden ----
+# Querschnitt = Kreis + 45°-Keil zur Wand hin (stützenfrei druckbar,
+# auch wenn das Teil stehend gedruckt wird); durchgehend von der Wand bis außen.
+def dom(zd, richtung):
+    r = DOM_D / 2
+    s45 = r * math.sqrt(0.5)
+    z_wand = H - WAND / 2 if richtung > 0 else WAND / 2
+    z_t = zd + richtung * s45
+    h = abs(z_wand - z_t)
+    profil = [(y_dom - s45, z_t), (y_dom + s45, z_t),
+              (y_dom + s45 + h, z_wand), (y_dom - s45 - h, z_wand)]
+    keil = (cq.Workplane("YZ").polyline(profil).close().extrude(W - 0.5).val())
+    zyl = cq.Solid.makeCylinder(r, W - 0.5, cq.Vector(0, y_dom, zd), cq.Vector(1, 0, 0))
+    return zyl.fuse(keil)
+
+for zd, ri in ((z_dom_u, -1), (z_dom_o, +1)):
+    body = body.fuse(dom(zd, ri))
 body = body.clean()
 
 # ---- Bohrungen ----
